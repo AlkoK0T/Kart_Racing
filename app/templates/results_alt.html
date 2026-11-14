@@ -70,6 +70,7 @@
             color: var(--blood-red);
             text-shadow: 0 0 15px rgba(255, 50, 50, 0.7);
             line-height: 1;
+            overflow-wrap: anywhere;
         }
 
         .race-details {
@@ -375,17 +376,26 @@
     <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
 </head>
 <body>
+    {% from "race_values.html" import race_time, race_position, race_delta_class %}
+    {% set race_data = data if data is defined and data is mapping else {} %}
+    {% set race_header = race_data.get('race', {}) %}
+    {% if race_header is not mapping %}{% set race_header = {} %}{% endif %}
+    {% set started_at = race_data.get('started_at') or '' %}
+    {% set race_number = race_header.get('number') or race_data.get('race_id') or '—' %}
+    {% set race_date = race_header.get('date') or (started_at[:10].split('-') | reverse | join('.') if started_at else '—') %}
+    {% set race_start = race_header.get('start_time') or (started_at[11:16] if started_at else '—') %}
+    {% set race_duration = race_header.get('duration_minutes', race_data.get('duration_minutes', 10)) %}
     {% if error_message %}
         <div class="error-message">
             {{ error_message }}
         </div>
     {% else %}
         <header class="race-header">
-            <h1>Заезд № {{ race_info.get('number', '—') }}</h1>
+            <h1>Заезд № {{ race_number }}</h1>
             <div class="race-details">
-                <p>Дата: <strong>{{ race_info.get('date', '—') }}</strong></p>
-                <p>Старт: <strong>{{ race_info.get('start_time', '—') }}</strong></p>
-                <p>Продолжительность: <strong>{{ race_info.get('duration_minutes', 10) }} мин</strong></p>
+                <p>Дата: <strong>{{ race_date }}</strong></p>
+                <p>Старт: <strong>{{ race_start }}</strong></p>
+                <p>Продолжительность: <strong>{{ race_duration }} мин</strong></p>
             </div>
         </header>
         <div class="table-container">
@@ -411,23 +421,20 @@
                     </tr>
                 </thead>
                 <tbody>
-                    {% for kart in current_race.karts %}
+                    {% for kart in (current_race.karts if current_race else []) %}
                     <tr class="race-row" data-kart="{{ kart }}"
-                        data-lap-time="{{ current_race.last_laps[kart] }}"
+                        data-lap-time="{{ current_race.last_laps[kart] if current_race.last_laps[kart] is not none else '' }}"
                         data-lap-count="{{ current_race.total_laps[kart] }}">
                         <td>{{ kart }}<span class="lap-progress-head" aria-hidden="true"></span></td>
-                        <td class="kart-position">{{ current_race.positions[kart] }}</td>
-                        <td class="gap-value">{{ "%.2f"|format(current_race.time_deltas[kart]) }}</td>
-                        <td class="best-lap">{{ "%.2f"|format(current_race.best_times[kart]) }}</td>
+                        <td class="kart-position">{{ race_position(current_race.positions[kart]) }}</td>
+                        <td class="gap-value">{{ race_time(current_race.time_deltas[kart], precision=2) }}</td>
+                        <td class="best-lap">{{ race_time(current_race.best_times[kart], precision=2) }}</td>
                         <td>
                             <span class="last-lap-value">
-                                <span>{{ "%.2f"|format(current_race.last_laps[kart]) }}</span><span class="lap-diff
-                                    {% if current_race.diff[kart] < 0 %}delta-positive
-                                    {% elif current_race.diff[kart] > 0 %}delta-negative
-                                    {% else %}delta-neutral{% endif %}">{{ "%+.2f"|format(current_race.diff[kart]) }}</span>
+                                <span>{{ race_time(current_race.last_laps[kart], precision=2) }}</span>{% if current_race.diff[kart] is not none %}<span class="lap-diff {{ race_delta_class(current_race.diff[kart]) }}">{{ race_time(current_race.diff[kart], precision=2, signed=true) }}</span>{% endif %}
                             </span>
                         </td>
-                        <td>{{ "%.2f"|format(current_race.avg_times[kart]) }}</td>
+                        <td>{{ race_time(current_race.avg_times[kart], precision=2) }}</td>
                         <td class="laps-value">{{ current_race.total_laps[kart] }}</td>
                     </tr>
                     {% endfor %}
@@ -444,14 +451,10 @@
     </footer>
     
     <script>
-        // Глобальные переменные
-        const updateInterval = {{ config.UPDATE_TIME | tojson }};
-        let lastUpdateTime = "{{ last_updated }}";
-        let currentSubView = "{{ current_subview }}";  // ← получаем от сервера как ЧИСЛО
-
+    (() => {
         function initializeLapProgress() {
             const storageKey = 'karting-lap-progress';
-            const raceKey = JSON.stringify({{ race_info | tojson }});
+            const raceKey = JSON.stringify({{ [race_data.get('race_id'), started_at, race_header.get('number'), race_header.get('date'), race_header.get('start_time')] | tojson }});
             const now = Date.now();
             let previousRows = {};
 
@@ -494,82 +497,9 @@
             }
         }
 
-        // === 1. Проверка обновлений ДАННЫХ ===
-        function checkForUpdates() {
-            fetch('/check-updates')
-                .then(response => {
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    return response.json();
-                })
-                .then(data => {
-                    if (data.updated) {
-                        console.log('🔄 Данные обновлены:', data);
-                        lastUpdateTime = data.iso_time || new Date().toISOString();
-                        document.getElementById('last-update').textContent = new Date(data.timestamp * 1000).toLocaleString();
-
-                        // Анимация
-                        document.querySelectorAll('#results-table tbody tr').forEach(row => {
-                            row.classList.add('updated');
-                            setTimeout(() => row.classList.remove('updated'), 800);
-                        });
-
-                        // Перезагрузка
-                        document.getElementById('loading-indicator').style.display = 'block';
-                        setTimeout(() => location.reload(), 800);
-                    }
-                    // Повторяем каждые 5 сек
-                    setTimeout(checkForUpdates, updateInterval);
-                })
-                .catch(error => {
-                    console.error('Ошибка /check-updates:', error);
-                    setTimeout(checkForUpdates, 10000);
-                });
-        }
-
-        // === 2. Проверка смены ВИДА ===
-        function checkForState() {
-            fetch('/state')
-                .then(response => {
-                    if (!response.ok) throw new Error('HTTP ' + response.status);
-                    return response.json();
-                })
-                .then(data => {
-                    if (data.view !== currentSubView) {
-                        console.log(` Вид изменился: ${currentSubView} → ${data.view}`);
-                        currentSubView = data.view;
-
-                        // Анимация + перезагрузка
-                        document.querySelectorAll('#results-table tbody tr').forEach(row => {
-                            row.classList.add('updated');
-                            setTimeout(() => row.classList.remove('updated'), 800);
-                        });
-                        document.getElementById('loading-indicator').style.display = 'block';
-                        document.getElementById('loading-indicator').innerHTML = '<span class="spinner"></span>Смена вида...';
-
-                        setTimeout(() => location.reload(), 800);
-                    }
-                    // Опрашиваем чаще — каждые 2 сек
-                    setTimeout(checkForState, updateInterval);
-                })
-                .catch(error => {
-                    console.error('Ошибка /state:', error);
-                    setTimeout(checkForState, 5000);
-                });
-        }
-
-        // === Инициализация ===
-        document.addEventListener('DOMContentLoaded', function() {
-            console.log('Запущен опрос');
-            initializeLapProgress();
-            checkForUpdates();
-            checkForState();
-
-            // Анимация при первом открытии
-            document.querySelectorAll('#results-table tbody tr').forEach((row, i) => {
-                row.classList.add('updated');
-                setTimeout(() => row.classList.remove('updated'), 800);
-            });
-        });
+        document.addEventListener('DOMContentLoaded', initializeLapProgress);
+    })();
     </script>
+    {% include "polling.html" %}
 </body>
 </html>
