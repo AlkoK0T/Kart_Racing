@@ -179,6 +179,7 @@
 
         .race-row {
             position: relative;
+            --lap-marker-width: 28px;
         }
 
         .race-row::after,
@@ -193,16 +194,22 @@
         }
 
         .race-row::after {
-            right: 5px;
+            right: var(--lap-marker-width);
             background-color: rgba(160, 160, 160, 0.28);
             transform: scaleX(0);
             transform-origin: left center;
         }
 
         .lap-progress-head {
-            width: 5px;
-            background-color: rgba(230, 230, 230, 0.95);
+            width: var(--lap-marker-width);
+            height: 12px;
             z-index: 1;
+        }
+
+        .lap-progress-head svg {
+            display: block;
+            width: 100%;
+            height: 100%;
         }
 
         .race-row:last-child::after,
@@ -216,11 +223,11 @@
         }
 
         .race-row.lap-progress-running::after {
-            animation: lap-progress var(--lap-duration) linear var(--lap-delay, 0s) infinite;
+            animation: lap-progress var(--lap-duration) linear var(--lap-delay, 0s) 1 forwards;
         }
 
         .race-row.lap-progress-running .lap-progress-head {
-            animation: lap-progress-head var(--lap-duration) linear var(--lap-delay, 0s) infinite;
+            animation: lap-progress-head var(--lap-duration) linear var(--lap-delay, 0s) 1 forwards;
         }
 
         @keyframes lap-progress {
@@ -230,7 +237,7 @@
 
         @keyframes lap-progress-head {
             from { left: 0; }
-            to { left: calc(100% - 5px); }
+            to { left: calc(100% - var(--lap-marker-width)); }
         }
 
         /* Вертикальный телевизор Full HD: 1080 × 1920. */
@@ -425,7 +432,17 @@
                     <tr class="race-row" data-kart="{{ kart }}"
                         data-lap-time="{{ current_race.last_laps[kart] if current_race.last_laps[kart] is not none else '' }}"
                         data-lap-count="{{ current_race.total_laps[kart] }}">
-                        <td>{{ kart }}<span class="lap-progress-head" aria-hidden="true"></span></td>
+                        <td>{{ kart }}<span class="lap-progress-head" aria-hidden="true">
+                            <svg viewBox="0 0 64 24" focusable="false">
+                                <path fill="#fe1e1e" d="M2 3h12v3H8v10H4V6H2zM11 13l16-3 5-4h7l5 6 16 4v4H11z"/>
+                                <path fill="#f0f0f0" d="M23 13h20l-3 3H23zM54 18h10v3H54z"/>
+                                <path fill="#121212" d="M30 10l4-3h4l3 5H30z"/>
+                                <circle cx="16" cy="18" r="5" fill="#121212" stroke="#b8b8b8"/>
+                                <circle cx="49" cy="18" r="5" fill="#121212" stroke="#b8b8b8"/>
+                                <circle cx="16" cy="18" r="2" fill="#888888"/>
+                                <circle cx="49" cy="18" r="2" fill="#888888"/>
+                            </svg>
+                        </span></td>
                         <td class="kart-position">{{ race_position(current_race.positions[kart]) }}</td>
                         <td class="gap-value">{{ race_time(current_race.time_deltas[kart], precision=2) }}</td>
                         <td class="best-lap">{{ race_time(current_race.best_times[kart], precision=2) }}</td>
@@ -478,14 +495,14 @@
                 }
 
                 const previous = previousRows[kart];
-                const unchanged = previous && previous.lapTime === lapTime &&
-                    previous.lapCount === lapCount && Number.isFinite(previous.startedAt) &&
+                const unchanged = previous && previous.lapCount === lapCount &&
+                    Number.isFinite(previous.startedAt) &&
                     previous.startedAt <= now;
                 const startedAt = unchanged ? previous.startedAt : now;
                 const elapsed = (now - startedAt) / 1000;
 
                 row.style.setProperty('--lap-duration', `${lapTime}s`);
-                row.style.setProperty('--lap-delay', `${-(elapsed % lapTime)}s`);
+                row.style.setProperty('--lap-delay', `${-elapsed}s`);
                 row.classList.add('lap-progress-running');
                 rows[kart] = { lapTime, lapCount, startedAt };
             });
