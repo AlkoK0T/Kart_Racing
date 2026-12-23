@@ -35,7 +35,7 @@
                 overflow: hidden;
                 background-image: 
                     linear-gradient(rgba(0, 0, 0, 0.8), rgba(0, 0, 0, 0.8)),
-                    url('https://images.unsplash.com/photo-1593941707882-a5bbbf46e1a1?ixlib=rb-1.2.1&auto=format&fit=crop&w=1350&q=80');
+                    url('{{ url_for("static", filename="images/flag.svg") }}');
                 background-size: cover;
             }
 
@@ -249,8 +249,20 @@
                 animation: lift 0.8s ease-in-out;
             }
 
+            .results-table th.row_header { width: 5%; }
+            @media (orientation: portrait) {
+                .results-table th.row_header { width: 9%; }
+                .table-container { min-height: 0; min-width: 0; }
+                .results-table th, .results-table td {
+                    padding: 0.3vh 0.15vw;
+                    font-size: 3.4vw;
+                }
+                .results-table tr.position-row td,
+                .results-table tr.position-row td.position-header {
+                    font-size: 3.4vw;
+                }
+            }
         </style>
-        <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&display=swap" rel="stylesheet">
     </head>
     <body>
         {% from "race_values.html" import race_time, race_position, race_delta_class %}
@@ -263,7 +275,7 @@
                 <table class="results-table">
                     <thead>
                         <tr>
-                            <th style="width: 5%;" class="row_header">LAPS</th>
+                            <th class="row_header">LAPS</th>
                             {% if current_race %}
                                 {% for kart in current_race.karts %}
                                     <th>{{ kart }}</th>

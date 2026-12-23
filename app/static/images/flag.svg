@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800">
+  <defs>
+    <pattern id="flag" width="160" height="160" patternUnits="userSpaceOnUse" patternTransform="rotate(-16) skewX(-12)">
+      <rect width="160" height="160" fill="#252525"/>
+      <path fill="#888" d="M0 0h80v80H0zM80 80h80v80H80z"/>
+    </pattern>
+  </defs>
+  <rect width="1200" height="800" fill="url(#flag)"/>
+</svg>
