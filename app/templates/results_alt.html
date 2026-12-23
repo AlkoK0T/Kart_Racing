@@ -179,7 +179,8 @@
 
         .race-row {
             position: relative;
-            --lap-marker-width: 28px;
+            --lap-marker-height: calc(var(--result-number-size) / 2);
+            --lap-marker-width: calc(var(--lap-marker-height) * 8 / 3);
         }
 
         .race-row::after,
@@ -202,7 +203,7 @@
 
         .lap-progress-head {
             width: var(--lap-marker-width);
-            height: 12px;
+            height: var(--lap-marker-height);
             z-index: 1;
         }
 
