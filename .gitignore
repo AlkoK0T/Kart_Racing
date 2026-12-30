@@ -3,8 +3,13 @@ __pycache__/
 *.pyo
 *.pyd
 *.log
+*.bak
+*.save
+com_devices.csv
 *.log.*
-*.example.*
+screens.yaml
+pip.cmd
+pyth.cmd
 run.cmd
 .env
 venv/
