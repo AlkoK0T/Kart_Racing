@@ -4,6 +4,8 @@ __pycache__/
 *.pyd
 *.log
 *.log.*
+*.example.*
+run.cmd
 .env
 venv/
 .venv/
