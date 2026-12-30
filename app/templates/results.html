@@ -266,10 +266,8 @@
     </head>
     <body>
         {% from "race_values.html" import race_time, race_position, race_delta_class %}
-        {% if error_message %}
-            <div class="error-message">
-                {{ error_message }}
-            </div>
+        {% if error_message or not current_race or not current_race.karts %}
+            {% include "waiting_cars.html" %}
         {% else %}
             <div class="table-container">
                 <table class="results-table">

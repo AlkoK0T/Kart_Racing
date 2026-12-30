@@ -1,0 +1,27 @@
+<style>
+    .waiting-screen { flex-direction: column; gap: 4vh; }
+    .waiting-track {
+        width: 92vw;
+        overflow: hidden;
+        border-bottom: 3px solid var(--blood-red);
+    }
+    .waiting-track img {
+        display: block;
+        width: 12vmin;
+        border-bottom: 2px solid #555;
+        animation: waiting-drive var(--duration) linear var(--delay) infinite;
+    }
+    @keyframes waiting-drive {
+        from { transform: translateX(-100%); }
+        to { transform: translateX(92vw); }
+    }
+</style>
+<div class="error-message waiting-screen">
+    <div>{{ error_message or 'Ожидание заезда' }}</div>
+    <div class="waiting-track" aria-hidden="true">
+        {% for duration, delay in [(14, 3), (12, 8), (16, 6)] %}
+            <img src="{{ url_for('static', filename='images/formula.svg') }}" alt=""
+                 style="--duration: {{ duration }}s; --delay: -{{ delay }}s">
+        {% endfor %}
+    </div>
+</div>

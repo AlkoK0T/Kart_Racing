@@ -231,6 +231,11 @@
             animation: lap-progress-head var(--lap-duration) linear var(--lap-delay, 0s) 1 forwards;
         }
 
+        .race-row.idle-car::after,
+        .race-row.idle-car .lap-progress-head {
+            animation-iteration-count: infinite;
+        }
+
         @keyframes lap-progress {
             from { transform: scaleX(0); }
             to { transform: scaleX(1); }
@@ -392,10 +397,10 @@
     {% set race_date = race_header.get('date') or (started_at[:10].split('-') | reverse | join('.') if started_at else '—') %}
     {% set race_start = race_header.get('start_time') or (started_at[11:16] if started_at else '—') %}
     {% set race_duration = race_header.get('duration_minutes', race_data.get('duration_minutes', 10)) %}
-    {% if error_message %}
-        <div class="error-message">
-            {{ error_message }}
-        </div>
+    {% set idle = race_data.get('state') in ('waiting', 'finished') or
+                  (current_race and not current_race.max_time and not race_data.get('state')) %}
+    {% if error_message or not current_race or not current_race.karts %}
+        {% include "waiting_cars.html" %}
     {% else %}
         <header class="race-header">
             <h1>Заезд № {{ race_number }}</h1>
@@ -429,7 +434,9 @@
                 </thead>
                 <tbody>
                     {% for kart in (current_race.karts if current_race else []) %}
-                    <tr class="race-row" data-kart="{{ kart }}"
+                    <tr class="race-row{% if idle %} lap-progress-running idle-car{% endif %}"
+                        {% if idle %}style="--lap-duration: {{ current_race.last_laps[kart] or (29 + loop.index % 7) }}s; --lap-delay: -{{ loop.index * 11 % 29 }}s"{% endif %}
+                        data-kart="{{ kart }}"
                         data-lap-time="{{ current_race.last_laps[kart] if current_race.last_laps[kart] is not none else '' }}"
                         data-lap-count="{{ current_race.total_laps[kart] }}">
                         <td>{{ kart }}<span class="lap-progress-head" aria-hidden="true">
@@ -477,7 +484,7 @@
             }
 
             const rows = Object.create(null);
-            document.querySelectorAll('#results-table .race-row').forEach(row => {
+            document.querySelectorAll('#results-table .race-row:not(.idle-car)').forEach(row => {
                 const kart = row.dataset.kart;
                 const lapTime = Number(row.dataset.lapTime);
                 const lapCount = Number(row.dataset.lapCount);
