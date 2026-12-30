@@ -437,6 +437,7 @@
                     <tr class="race-row{% if idle %} lap-progress-running idle-car{% endif %}"
                         {% if idle %}style="--lap-duration: {{ current_race.last_laps[kart] or (29 + loop.index % 7) }}s; --lap-delay: -{{ loop.index * 11 % 29 }}s"{% endif %}
                         data-kart="{{ kart }}"
+                        data-average="{{ current_race.avg_times[kart] or '' }}"
                         data-lap-time="{{ current_race.last_laps[kart] if current_race.last_laps[kart] is not none else '' }}"
                         data-lap-count="{{ current_race.total_laps[kart] }}">
                         <td>{{ kart }}<span class="lap-progress-head" aria-hidden="true">
@@ -484,6 +485,8 @@
             }
 
             const rows = Object.create(null);
+            let lastCrossing = 0;
+            let slowestAverage = 0;
             document.querySelectorAll('#results-table .race-row:not(.idle-car)').forEach(row => {
                 const kart = row.dataset.kart;
                 const lapTime = Number(row.dataset.lapTime);
@@ -498,6 +501,8 @@
                     Number.isFinite(previous.startedAt) &&
                     previous.startedAt <= now;
                 const startedAt = unchanged ? previous.startedAt : now;
+                lastCrossing = Math.max(lastCrossing, startedAt);
+                slowestAverage = Math.max(slowestAverage, Number(row.dataset.average) || 0);
                 const elapsed = (now - startedAt) / 1000;
 
                 row.style.setProperty('--lap-duration', `${lapTime}s`);
@@ -505,6 +510,18 @@
                 row.classList.add('lap-progress-running');
                 rows[kart] = { lapTime, lapCount, startedAt };
             });
+
+            // Один таймер для всего табло. Перезагрузка без нового круга не сбрасывает отсчёт.
+            const paused = {{ (race_data.get('state') == 'paused') | tojson }};
+            if (!paused && slowestAverage > 0) {
+                const deadline = lastCrossing + 2 * slowestAverage * 1000;
+                const startIdle = () => {
+                    document.querySelectorAll('#results-table .lap-progress-running')
+                        .forEach(row => row.classList.add('idle-car'));
+                };
+                if (deadline <= now) startIdle();
+                else setTimeout(startIdle, deadline - now);
+            }
 
             try {
                 sessionStorage.setItem(storageKey, JSON.stringify({ race: raceKey, rows }));
